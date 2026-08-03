@@ -132,6 +132,9 @@ class JedisConnectionConfiguration extends RedisConnectionConfiguration {
 		PropertyMapper map = PropertyMapper.get().alwaysApplyingWhenNonNull();
 		map.from(sslOptions.getCiphers()).to(sslParameters::setCipherSuites);
 		map.from(sslOptions.getEnabledProtocols()).to(sslParameters::setProtocols);
+		if (getProperties().getSsl().isVerifyHostname()) {
+			sslParameters.setEndpointIdentificationAlgorithm("HTTPS");
+		}
 		sslBuilder.sslParameters(sslParameters);
 	}
 
@@ -156,7 +159,12 @@ class JedisConnectionConfiguration extends RedisConnectionConfiguration {
 
 	private void customizeConfigurationFromUrl(JedisClientConfiguration.JedisClientConfigurationBuilder builder) {
 		if (urlUsesSsl()) {
-			builder.useSsl();
+			JedisSslClientConfigurationBuilder sslBuilder = builder.useSsl();
+			if (getSslBundle() == null && getProperties().getSsl().isVerifyHostname()) {
+				SSLParameters sslParameters = new SSLParameters();
+				sslParameters.setEndpointIdentificationAlgorithm("HTTPS");
+				sslBuilder.sslParameters(sslParameters);
+			}
 		}
 	}
 
