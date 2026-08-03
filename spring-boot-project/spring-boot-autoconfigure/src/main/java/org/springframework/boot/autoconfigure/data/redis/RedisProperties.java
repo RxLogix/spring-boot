@@ -425,6 +425,11 @@ public class RedisProperties {
 		 */
 		private String bundle;
 
+		/**
+		 * Whether to perform hostname verification.
+		 */
+		private boolean verifyHostname = true;
+
 		public boolean isEnabled() {
 			return (this.enabled != null) ? this.enabled : StringUtils.hasText(this.bundle);
 		}
@@ -439,6 +444,14 @@ public class RedisProperties {
 
 		public void setBundle(String bundle) {
 			this.bundle = bundle;
+		}
+
+		public boolean isVerifyHostname() {
+			return this.verifyHostname;
+		}
+
+		public void setVerifyHostname(boolean verifyHostname) {
+			this.verifyHostname = verifyHostname;
 		}
 
 	}
