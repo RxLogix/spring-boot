@@ -40,6 +40,7 @@ import org.springframework.boot.web.server.WebServer;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.context.support.StaticWebApplicationContext;
@@ -182,6 +183,15 @@ class EndpointRequestTests {
 	}
 
 	@Test
+	void toLinksWhenBasePathIsSlashShouldNotMatch() {
+		RequestMatcher matcher = EndpointRequest.toLinks();
+		RequestMatcherAssert assertMatcher = assertMatcher(matcher, "/");
+		assertMatcher.doesNotMatch("/actuator/foo");
+		assertMatcher.doesNotMatch("/actuator/bar");
+		assertMatcher.doesNotMatch("/");
+	}
+
+	@Test
 	void excludeByClassShouldNotMatchExcluded() {
 		RequestMatcher matcher = EndpointRequest.toAnyEndpoint().excluding(FooEndpoint.class, BazServletEndpoint.class);
 		List<ExposableEndpoint<?>> endpoints = new ArrayList<>();
@@ -276,6 +286,39 @@ class EndpointRequestTests {
 		RequestMatcherAssert assertMatcher = assertMatcher(matcher, mockPathMappedEndpoints("/actuator"),
 				(pattern, method) -> mockRequestMatcher, null);
 		assertMatcher.doesNotMatch("/actuator");
+	}
+
+	@Test
+	@SuppressWarnings("removal")
+	void endpointRequestMatcherWithHttpMethodShouldMatchOnlyThatMethodWithDeprecatedRequestMatcherProvider() {
+		RequestMatcher matcher = EndpointRequest.toAnyEndpoint().withHttpMethod(HttpMethod.GET);
+		RequestMatcherAssert assertMatcher = assertThat(
+				new RequestMatcherAssert(contextWithDeprecatedRequestMatcherProvider(), matcher));
+		assertMatcher.matches(HttpMethod.GET, "/actuator/foo");
+		assertMatcher.doesNotMatch(HttpMethod.POST, "/actuator/foo");
+		assertMatcher.doesNotMatch(HttpMethod.OPTIONS, "/actuator/foo");
+	}
+
+	@Test
+	@SuppressWarnings("removal")
+	void endpointRequestMatcherWithoutHttpMethodShouldMatchAnyMethodWithDeprecatedRequestMatcherProvider() {
+		RequestMatcher matcher = EndpointRequest.toAnyEndpoint();
+		RequestMatcherAssert assertMatcher = assertThat(
+				new RequestMatcherAssert(contextWithDeprecatedRequestMatcherProvider(), matcher));
+		assertMatcher.matches(HttpMethod.GET, "/actuator/foo");
+		assertMatcher.matches(HttpMethod.POST, "/actuator/foo");
+		assertMatcher.matches(HttpMethod.GET, "/actuator");
+		assertMatcher.doesNotMatch(HttpMethod.POST, "/actuator");
+	}
+
+	@SuppressWarnings("removal")
+	private StaticWebApplicationContext contextWithDeprecatedRequestMatcherProvider() {
+		StaticWebApplicationContext context = new StaticWebApplicationContext();
+		context.registerBean(WebEndpointProperties.class);
+		context.registerBean(PathMappedEndpoints.class, () -> mockPathMappedEndpoints("/actuator"));
+		context.registerBean(org.springframework.boot.autoconfigure.security.servlet.RequestMatcherProvider.class,
+				() -> (pattern) -> PathPatternRequestMatcher.withDefaults().matcher(pattern));
+		return context;
 	}
 
 	@Test
@@ -384,7 +427,7 @@ class EndpointRequestTests {
 	private PathMappedEndpoints mockPathMappedEndpoints(String basePath) {
 		List<ExposableEndpoint<?>> endpoints = new ArrayList<>();
 		endpoints.add(mockEndpoint(EndpointId.of("foo"), "foo"));
-		endpoints.add(mockEndpoint(EndpointId.of("bar"), "bar"));
+		endpoints.add(mockEndpoint(EndpointId.of("bar"), "bar/"));
 		return new PathMappedEndpoints(basePath, () -> endpoints);
 	}
 

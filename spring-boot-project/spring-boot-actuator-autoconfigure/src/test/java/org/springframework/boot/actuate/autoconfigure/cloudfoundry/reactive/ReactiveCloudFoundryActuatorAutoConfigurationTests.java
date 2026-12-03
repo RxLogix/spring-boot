@@ -66,6 +66,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -199,6 +200,22 @@ class ReactiveCloudFoundryActuatorAutoConfigurationTests {
 							.block(Duration.ofSeconds(30));
 						assertThat(otherRequestMatches).isTrue();
 					});
+			});
+	}
+
+	@Test
+	void otherPathsAreProtectedByDefaultWebSecurity() {
+		this.contextRunner.withPropertyValues("VCAP_APPLICATION:---", "vcap.application.application_id:my-app-id")
+			.run((context) -> {
+				WebTestClient webTestClient = WebTestClient.bindToApplicationContext(context).build();
+				// 500 due to missing cloud controller URL (not mapped to 503 in 3.5)
+				webTestClient.get()
+					.uri(BASE_PATH)
+					.exchange()
+					.expectStatus()
+					.isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+				// 401 due to default web security
+				webTestClient.get().uri("/elsewhere").exchange().expectStatus().isUnauthorized();
 			});
 	}
 
