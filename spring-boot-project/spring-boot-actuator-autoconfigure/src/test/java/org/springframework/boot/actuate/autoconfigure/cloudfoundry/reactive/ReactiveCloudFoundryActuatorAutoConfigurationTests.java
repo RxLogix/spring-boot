@@ -202,6 +202,18 @@ class ReactiveCloudFoundryActuatorAutoConfigurationTests {
 			});
 	}
 
+	@Test
+	void otherPathsAreProtectedByDefaultWebSecurity() {
+		this.contextRunner.withPropertyValues("VCAP_APPLICATION:---", "vcap.application.application_id:my-app-id")
+			.run((context) -> {
+				WebTestClient webTestClient = WebTestClient.bindToApplicationContext(context).build();
+				// 5xx due to missing cloud controller URL (500 on 3.5.x's reactive links)
+				webTestClient.get().uri(BASE_PATH).exchange().expectStatus().is5xxServerError();
+				// 401 due to default web security
+				webTestClient.get().uri("/elsewhere").exchange().expectStatus().isUnauthorized();
+			});
+	}
+
 	private static Boolean getMatches(List<? extends SecurityWebFilterChain> filters, String urlTemplate) {
 		return filters.get(0)
 			.matches(MockServerWebExchange.from(MockServerHttpRequest.get(urlTemplate).build()))

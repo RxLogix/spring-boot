@@ -36,6 +36,7 @@ import org.springframework.boot.actuate.endpoint.EndpointId;
 import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
 import org.springframework.boot.actuate.endpoint.web.PathMappedEndpoints;
 import org.springframework.boot.actuate.endpoint.web.WebServerNamespace;
+import org.springframework.boot.autoconfigure.security.PathPattern;
 import org.springframework.boot.security.servlet.ApplicationContextRequestMatcher;
 import org.springframework.boot.web.context.WebServerApplicationContext;
 import org.springframework.context.ApplicationContext;
@@ -43,6 +44,7 @@ import org.springframework.core.annotation.MergedAnnotation;
 import org.springframework.core.annotation.MergedAnnotations;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.Assert;
@@ -220,7 +222,8 @@ public final class EndpointRequest {
 		protected final List<RequestMatcher> getDelegateMatchers(RequestMatcherFactory requestMatcherFactory,
 				RequestMatcherProvider matcherProvider, Set<String> paths, HttpMethod httpMethod) {
 			return paths.stream()
-				.map((path) -> requestMatcherFactory.antPath(matcherProvider, httpMethod, path, "/**"))
+				.map((path) -> PathPattern.of(path).withoutTrailingSlash() + "/**")
+				.map((pattern) -> requestMatcherFactory.antPath(matcherProvider, httpMethod, pattern))
 				.collect(Collectors.toCollection(ArrayList::new));
 		}
 
@@ -236,7 +239,7 @@ public final class EndpointRequest {
 
 		protected String getLinksPath(WebApplicationContext context, String basePath) {
 			if (StringUtils.hasText(basePath)) {
-				return basePath;
+				return PathPattern.of(basePath).withoutTrailingSlash();
 			}
 			ManagementPortType managementPortType = this.managementPortType;
 			if (managementPortType == null) {
@@ -268,7 +271,11 @@ public final class EndpointRequest {
 		private RequestMatcherProvider getAndAdaptDeprecatedRequestMatcherProviderBean(WebApplicationContext context) {
 			org.springframework.boot.autoconfigure.security.servlet.RequestMatcherProvider bean = context
 				.getBean(org.springframework.boot.autoconfigure.security.servlet.RequestMatcherProvider.class);
-			return (pattern, method) -> bean.getRequestMatcher(pattern);
+			return (pattern, method) -> {
+				RequestMatcher matcher = bean.getRequestMatcher(pattern);
+				return (method != null)
+						? new AndRequestMatcher(matcher, (request) -> method.matches(request.getMethod())) : matcher;
+			};
 		}
 
 		protected String toString(List<Object> endpoints, String emptyValue) {
