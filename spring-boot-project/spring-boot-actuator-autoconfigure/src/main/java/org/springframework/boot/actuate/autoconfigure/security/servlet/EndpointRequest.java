@@ -44,6 +44,7 @@ import org.springframework.core.annotation.MergedAnnotation;
 import org.springframework.core.annotation.MergedAnnotations;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.Assert;
@@ -270,7 +271,11 @@ public final class EndpointRequest {
 		private RequestMatcherProvider getAndAdaptDeprecatedRequestMatcherProviderBean(WebApplicationContext context) {
 			org.springframework.boot.autoconfigure.security.servlet.RequestMatcherProvider bean = context
 				.getBean(org.springframework.boot.autoconfigure.security.servlet.RequestMatcherProvider.class);
-			return (pattern, method) -> bean.getRequestMatcher(pattern);
+			return (pattern, method) -> {
+				RequestMatcher matcher = bean.getRequestMatcher(pattern);
+				return (method != null)
+						? new AndRequestMatcher(matcher, (request) -> method.matches(request.getMethod())) : matcher;
+			};
 		}
 
 		protected String toString(List<Object> endpoints, String emptyValue) {
